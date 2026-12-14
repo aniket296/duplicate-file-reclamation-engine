@@ -218,6 +218,7 @@ class DuplicateReclaimerApp:
         self._cancel_event: Optional[threading.Event] = None
         self._scan_queue: queue.Queue[tuple[str, Any]] = queue.Queue()
         self._is_scanning: bool = False
+        self._poll_after_id: Optional[str] = None
 
         self._configure_window()
         self._build_layout()
@@ -524,7 +525,7 @@ class DuplicateReclaimerApp:
         except queue.Empty:
             pass
 
-        self.root.after(100, self._poll_queues)
+        self._poll_after_id = self.root.after(100, self._poll_queues)
 
     def _handle_scan_progress(self, prog: ScanProgress) -> None:
         self.progress_var.set(prog.percent)
@@ -696,7 +697,16 @@ class DuplicateReclaimerApp:
         )
 
     def _on_close(self) -> None:
+        if self._poll_after_id is not None:
+            try:
+                self.root.after_cancel(self._poll_after_id)
+            except tk.TclError:
+                pass
+            self._poll_after_id = None
         if self._cancel_event is not None:
             self._cancel_event.set()
         self.preview_panel.clear_preview()
-        self.root.destroy()
+        try:
+            self.root.destroy()
+        except tk.TclError:
+            pass
